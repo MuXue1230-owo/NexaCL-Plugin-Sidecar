@@ -135,6 +135,7 @@ internal static partial class StandaloneRuntimeTests
         internal readonly TaskCompletionSource ContextRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal SidecarHostRequestClient Requests { get; }
         internal View[] Views { get { lock (_gate) return _views.ToArray(); } }
+        internal long Revision { get { lock (_gate) return _revision; } }
         internal NativeHost(string root, string package)
         { _root = root; _package = package; Requests = new(Send); Requests.Activate(SidecarFeatures.All); }
         internal string? Button(string label)

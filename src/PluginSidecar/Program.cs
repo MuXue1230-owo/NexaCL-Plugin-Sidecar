@@ -12,7 +12,7 @@ try
     using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(15));
     await using var stream = await SidecarBootstrap.ConnectAsync(endpoint!, Console.OpenStandardInput(), connect.Token);
     using var wire = new SidecarFrameTransport(stream);
-    await new PluginExecutionPeer(wire, new StandalonePluginRuntime(code => Console.Error.WriteLine(code))).RunAsync(default);
+    await new PluginExecutionPeer(wire, () => new StandalonePluginRuntime(code => Console.Error.WriteLine(code))).RunAsync(default);
     return 0;
 }
 catch (Exception error) when (error is not OutOfMemoryException and not AccessViolationException)

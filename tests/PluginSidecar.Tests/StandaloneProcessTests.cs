@@ -60,6 +60,13 @@ internal static partial class StandaloneRuntimeTests
             await Wait(() => native.Views.Count(view => view.Document.Operation == SidecarNxmlOperation.Page) == 1);
             var stale = await session.SendBinaryCommandAsync(XsrSemanticId.Parse(PluginViewCompiler.ActionCommand), actionForm, TimeSpan.FromSeconds(5), token);
             Check(!stale.IsSuccess && process.Id != Environment.ProcessId && !process.HasExited);
+            // Memory pressure: the launcher deactivates the session and activates it again once pressure clears.
+            long published = native.Revision;
+            await session.DeactivateAsync(token);
+            await session.ActivateAsync(token);
+            // A fresh runtime republishes the manager page.
+            await Wait(() => native.Revision > published && native.Button("加载开发包") is not null);
+            Check(!process.HasExited);
             await session.ShutdownAsync(token); await receive.WaitAsync(token); await process.WaitForExitAsync(token);
             if (process.ExitCode != 0) throw new InvalidOperationException("Standalone process failed: " + await errors);
             Check((await output).Length == 0);
@@ -90,6 +97,6 @@ internal static partial class StandaloneRuntimeTests
             if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
             Directory.Delete(root, true);
         }
-        Console.WriteLine("PASS: production standalone process authenticates, discovers native catalogs, imports real Wasm, executes a confirmed action, disables, rejects a stale callback and drains shutdown.");
+        Console.WriteLine("PASS: production standalone process authenticates, discovers native catalogs, imports real Wasm, executes a confirmed action, disables, rejects a stale callback, survives deactivation/reactivation and drains shutdown.");
     }
 }

@@ -17,7 +17,11 @@ internal static class WorkerPeerTests
         await BackgroundCompletion();
         await RejectAfterRetirement();
         await DrainDeadline();
-        Console.WriteLine("PASS: worker single reader, independent command/query dispatch, bidirectional activation/retirement, cancellation, shutdown without reply, background failure, sealed admission and bounded single disposal.");
+        await ReactivationAfterDeactivation(false);
+        await ReactivationAfterDeactivation(true);
+        await ReactivationWithoutFactory();
+        await NoActivationAfterUnregistration();
+        Console.WriteLine("PASS: worker single reader, independent command/query dispatch, bidirectional activation/retirement, reactivation after deactivation, cancellation, shutdown without reply, background failure, sealed admission and bounded single disposal.");
     }
 
     private static async Task DuplexActivationAndRetirement()
@@ -173,6 +177,78 @@ internal static class WorkerPeerTests
         await runtime.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
+    // The launcher deactivates under memory pressure and activates the same session once it clears.
+    private static async Task ReactivationAfterDeactivation(bool immediate)
+    {
+        List<Runtime> created = [];
+        Func<IPluginWorkerRuntime> create = () =>
+        {
+            var runtime = new Runtime();
+            lock (created) created.Add(runtime);
+            return runtime;
+        };
+        await WithPeer(null, async (host, run, token) =>
+        {
+            Runtime first, second;
+            lock (created) first = created.Single();
+            await first.Activated.Task.WaitAsync(token);
+            await Send(host, SidecarMessageType.Deactivate, ReadOnlyMemory<byte>.Empty, token);
+            // Immediate reactivation must still wait for the previous runtime to be released.
+            if (!immediate) await first.Disposed.Task.WaitAsync(token);
+            await Send(host, SidecarMessageType.Activate, ReadOnlyMemory<byte>.Empty, token);
+            await first.Disposed.Task.WaitAsync(token);
+            for (int spin = 0; ; spin++)
+            {
+                lock (created) if (created.Count == 2) break;
+                Check(spin < 500, "Reactivation did not create a new runtime.");
+                await Task.Delay(10, token);
+            }
+            lock (created) second = created[1];
+            await second.Activated.Task.WaitAsync(token);
+            Check(first.DisposedAt != 0 && second.ActivatedAfter > first.DisposedAt, "Reactivation overlapped the previous runtime.");
+            var command = SidecarCorrelationId.Create();
+            await Send(host, SidecarMessageType.CommandRequest, SidecarDataMessages.EncodeBinaryRequest(1,
+                new(SidecarWireCodecs.GeneratedDto, new byte[] { 7 })), token, command);
+            var query = await Read(host, SidecarMessageType.QueryRequest, token); // Host requests remain usable.
+            await Reply(host, query, true, token);
+            var result = await Read(host, SidecarMessageType.CommandResult, token);
+            Check(result.CorrelationId == command && SidecarDataMessages.DecodeBinaryResultDetails(result.Payload.Span).Success);
+            Check(first.Executions == 0 && second.Executions == 1);
+            await Ping(host, token);
+            await Send(host, SidecarMessageType.Shutdown, ReadOnlyMemory<byte>.Empty, token);
+            await run.WaitAsync(token);
+            Check(first.DisposeCount == 1 && second.DisposeCount == 1 && first.ActivationCount == 1 && second.ActivationCount == 1);
+        }, create);
+    }
+
+    private static async Task ReactivationWithoutFactory()
+    {
+        var runtime = new Runtime();
+        await WithPeer(runtime, async (host, run, token) =>
+        {
+            await runtime.Activated.Task.WaitAsync(token);
+            await Send(host, SidecarMessageType.Deactivate, ReadOnlyMemory<byte>.Empty, token);
+            await Send(host, SidecarMessageType.Activate, ReadOnlyMemory<byte>.Empty, token);
+            await Reject<InvalidOperationException>(run.WaitAsync(token));
+            Check(runtime.DisposeCount == 1 && runtime.ActivationCount == 1);
+        });
+    }
+
+    private static async Task NoActivationAfterUnregistration()
+    {
+        int created = 0;
+        await WithPeer(null, async (host, run, token) =>
+        {
+            await Send(host, SidecarMessageType.Deactivate, ReadOnlyMemory<byte>.Empty, token);
+            var unregister = SidecarCorrelationId.Create();
+            await Send(host, SidecarMessageType.Unregister, SidecarControlMessages.EncodeUnregister("test"), token, unregister);
+            Check((await Read(host, SidecarMessageType.Unregistered, token)).CorrelationId == unregister);
+            await Send(host, SidecarMessageType.Activate, ReadOnlyMemory<byte>.Empty, token);
+            await Reject<InvalidDataException>(run.WaitAsync(token));
+            Check(Volatile.Read(ref created) == 1);
+        }, () => { Interlocked.Increment(ref created); return new Runtime(); });
+    }
+
     private static async Task BackgroundCompletion()
     {
         foreach (bool fail in new[] { false, true })
@@ -193,7 +269,8 @@ internal static class WorkerPeerTests
     private sealed class Runtime : IPluginWorkerRuntime, IPluginWorkerBackground
     {
         internal bool QueryDuringActivation, QueryDuringDisposal, FailActivation, DisposalDisconnected;
-        internal int DisposeCount, Executions, Queries;
+        internal int DisposeCount, Executions, Queries, ActivationCount;
+        internal long ActivatedAfter, DisposedAt;
         internal readonly TaskCompletionSource Background = Signal();
         public Task Completion => Background.Task;
         internal Action? BeforeDisposal;
@@ -206,6 +283,8 @@ internal static class WorkerPeerTests
         public async ValueTask ActivateAsync(SidecarHostRequestClient requests, CancellationToken token)
         {
             _requests = requests;
+            Interlocked.Increment(ref ActivationCount);
+            ActivatedAfter = System.Diagnostics.Stopwatch.GetTimestamp();
             if (FailActivation) throw new InvalidOperationException("Activation failed without more input.");
             if (QueryDuringActivation) await Query(token);
             Activated.TrySetResult();
@@ -238,11 +317,13 @@ internal static class WorkerPeerTests
                 catch (Exception error) when (error is OperationCanceledException or ObjectDisposedException)
                 { DisposalDisconnected = true; }
             }
+            DisposedAt = System.Diagnostics.Stopwatch.GetTimestamp();
             Disposed.TrySetResult();
         }
     }
 
-    private static async Task WithPeer(Runtime runtime, Func<SidecarFrameTransport, Task, CancellationToken, Task> test)
+    private static async Task WithPeer(Runtime? runtime, Func<SidecarFrameTransport, Task, CancellationToken, Task> test,
+        Func<IPluginWorkerRuntime>? create = null)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var token = deadline.Token;
@@ -254,14 +335,16 @@ internal static class WorkerPeerTests
         using var server = await accept;
         using var host = new SidecarFrameTransport(client.GetStream());
         using var wire = new SidecarFrameTransport(server.GetStream());
-        Task run = new PluginExecutionPeer(wire, runtime).RunAsync(token);
+        var peer = create is null ? new PluginExecutionPeer(wire, runtime!) : new PluginExecutionPeer(wire, create);
+        Task run = peer.RunAsync(token);
+        var surface = runtime ?? new Runtime();
         try
         {
             await Send(host, SidecarMessageType.Hello, SidecarHandshake.EncodeHello(SidecarProtocol.Version, "worker-tests", SidecarFeatures.All), token);
             var welcome = await Read(host, SidecarMessageType.Welcome, token);
-            Check(SidecarHandshake.DecodeWelcomeDetails(welcome.Payload.Span).Features == runtime.Features);
+            Check(SidecarHandshake.DecodeWelcomeDetails(welcome.Payload.Span).Features == surface.Features);
             await Read(host, SidecarMessageType.RegisterBegin, token);
-            foreach (var _ in runtime.Registrations) await Read(host, SidecarMessageType.RegisterItem, token);
+            foreach (var _ in surface.Registrations) await Read(host, SidecarMessageType.RegisterItem, token);
             await Read(host, SidecarMessageType.RegisterEnd, token);
             await Read(host, SidecarMessageType.StateSnapshotBegin, token);
             await Read(host, SidecarMessageType.StateSnapshotEnd, token);
