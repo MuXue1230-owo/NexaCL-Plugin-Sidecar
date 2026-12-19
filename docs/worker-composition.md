@@ -19,8 +19,11 @@ production Market delivery; see [deployment status](roadmap.md).
 3. Discover the business, effects, shell, theme, clipboard, picker, confirmation,
    notification and presentation catalogs. The exact shared package pin defines
    their independent wire fingerprints. Missing discovery fails activation.
-   The current package pin is `0.1.0-alpha.23`, built from Host commit
-   `42ad7a1a3c7279d1cbc093d765e87c98f3878fff`.
+   The current package pin is `0.1.0-alpha.23`, built from `MuXue1230-owo/NexaCL`
+   at `0eb085dd28fe1a7bf43c35e0349d103b2b73915d914f32a8cf0a4cd2b4413fdc`.
+   The 3,567 paths, file modes and blob contents match the original Host pin
+   `42ad7a1a3c7279d1cbc093d765e87c98f3878fff`. Changing the Git object format leaves
+   the ABI, package version and source revision unchanged.
 4. Bind every effect and the required native HTTP client, then create one
    application at `plugins/storage`. Its business adapters own the HTTP client
    and dispose it during retirement.

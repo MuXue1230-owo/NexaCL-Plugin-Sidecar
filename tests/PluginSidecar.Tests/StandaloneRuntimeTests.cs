@@ -23,19 +23,22 @@ internal static partial class StandaloneRuntimeTests
                 var http = new TrackingHttp();
                 int networks = 0;
                 var runtime = nativeHttp ? new StandalonePluginRuntime(_ => { }) : new StandalonePluginRuntime((_, token) =>
-                { token.ThrowIfCancellationRequested(); networks++; return ValueTask.FromResult(new HttpClient(http)); }, _ => { });
+                { token.ThrowIfCancellationRequested(); networks++; return ValueTask.FromResult(new HttpClient(http)); }, _ => { }, () => new PluginMarketTrust(string.Empty));
                 try
                 {
+                    const SidecarFeatures presentation = SidecarFeatures.Pages | SidecarFeatures.Dialogs | SidecarFeatures.RetainedDocuments;
+                    Check((runtime.Features & presentation) == presentation);
                     Check(runtime.Registrations.Select(item => item.SemanticId).SequenceEqual(new[]
                     { PluginViewCompiler.ActionCommand, PluginPagePublisher.ManagementCommand, PluginViewCompiler.DrawingInputCommand, PluginMarketWire.Service }));
                     await runtime.ActivateAsync(host.Requests, default);
-                    // An unprovisioned publisher never creates a device key or enables Market, while the Worker remains usable.
-                    using (var configured = PluginMarketTrust.Load())
-                        if (!configured.Available)
-                        {
-                            Check(!Directory.Exists(Path.Combine(sessionRoot, "plugins", "storage.device")));
-                            await Rejected(() => runtime.QueryAsync(1, MarketServiceTests.Envelope([], Guid.NewGuid()), default).AsTask());
-                        }
+                    // The embedded pin must be readable. The injected empty configuration must
+                    // still fail closed without disabling the rest of the Worker.
+                    using (var configured = PluginMarketTrust.Load()) Check(configured.Available);
+                    if (!nativeHttp)
+                    {
+                        Check(!Directory.Exists(Path.Combine(sessionRoot, "plugins", "storage.device")));
+                        await Rejected(() => runtime.QueryAsync(1, MarketServiceTests.Envelope([], Guid.NewGuid()), default).AsTask());
+                    }
                     await Until(() => host.Button("加载开发包") is not null, runtime);
                     Check(networks == (nativeHttp ? 0 : 1) && host.Discoveries.Count == (nativeHttp ? 17 : 16));
                     Check(Directory.Exists(Path.Combine(sessionRoot, "plugins", "storage")));

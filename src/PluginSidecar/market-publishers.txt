@@ -1,4 +1,4 @@
 # Reviewed RSA SubjectPublicKeyInfo, one canonical base64 DER public key per line.
-# Production delivery is disabled until its server signing key is provisioned and
-# the matching public pin is reviewed here. Never place a private key in this file.
-# Retain historical pins while their offline entitlements remain supported.
+# Keep historical public pins for existing offline entitlements.
+# Alpha 35 SPKI SHA-256 AEAFC48FAB48867B57E544FA08EF52EF7EE44BB573D18FA664A141ADDF1CF655
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAup6KIbZ8Ko2ZIO743uNa4rpmXq7FN0QWxFvjF273Vs3Wpb9h8OKg8oQWWxki1zygudEzA/vY8JDmDGO89rIsLjDRVjIX4IokGzoRWORYEyPu1MAwuOv+DnONj4k7pKOapdiCqW8+5h0Z0vtbz0QZQTVANVgTxibktq97IplB+lXbaFPNqgolGtoUKDi7Hh0xhJtYvYbG6udhqvllsx9k8mKTK1KgxflHKuSOYaeMszze1FaXKPNhOSyaNCeFC1te1ZXwYgKBp8wUpmXmdO8bQpJ6L398HDpOiQHLH8F2yOjnsaQ1ioJk5G7o8s5AZyVmboOsfPqqbYQQRT0/K/O9JknV3D6yxvV7DBQJc86hHxPyBESqyIR7KdbAKsfvxqQWpBvs+tuQojl7QISEw+2wVV+I2fQ2kNMOXdmiXZr4EQNZCDbpSvksESdr9XDxiAKQE7wvODa15eCClak+nzi4XneB60y1yTfDNRIS3twew18vJA5AfMYpN4o8+YO7jtxlAgMBAAE=

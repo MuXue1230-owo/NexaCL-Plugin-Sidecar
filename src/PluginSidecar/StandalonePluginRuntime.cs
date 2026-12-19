@@ -46,7 +46,9 @@ internal sealed class StandalonePluginRuntime(
     private bool _ready;
 
     public SidecarFeatures Features => SidecarFeatures.BinaryPayloads | SidecarFeatures.HostRequests
-        | SidecarFeatures.LargeGeneratedDtos | SidecarFeatures.Nxml | SidecarFeatures.UiForms | SidecarFeatures.Health | SidecarFeatures.Unregistration;
+        | SidecarFeatures.LargeGeneratedDtos | SidecarFeatures.Nxml | SidecarFeatures.UiForms
+        | SidecarFeatures.Pages | SidecarFeatures.Dialogs | SidecarFeatures.RetainedDocuments
+        | SidecarFeatures.Health | SidecarFeatures.Unregistration;
     public IReadOnlyList<SidecarRegistrationItem> Registrations { get; } =
     [Command(PluginViewCompiler.ActionCommand), Command(PluginPagePublisher.ManagementCommand), Command(PluginViewCompiler.DrawingInputCommand),
         new(SidecarRegistrationKind.Query, PluginMarketWire.Service, 0, SidecarWireCodecs.GeneratedDto)

@@ -30,11 +30,17 @@ loads the Wasm plugin. The launcher requires none of these components to start.
    Also test declining consent, logout during installation, missing PluginSidecar,
    a locked OS key store and an expired or tampered entitlement.
 
-The repository intentionally contains no production publisher pin until the
-server key is provisioned and reviewed. An empty set returns service unavailable;
-it does not weaken signature verification or substitute a test signing key.
-Local fixtures use temporary RSA keys and real Wasm packages, and do not establish
-that production secrets, database state or signed distribution inputs are ready.
+The initial Alpha 35 delivery signer has a reviewed RSA 3072 public SPKI.
+Its SHA-256 digest is `AEAFC48FAB48867B57E544FA08EF52EF7EE44BB573D18FA664A141ADDF1CF655`.
+The service holds the signing key. The executable only embeds the public pin.
+Empty configuration must still reject delivery. Keep old pins on rotation to
+support offline installs. Tests use isolated accounts, ephemeral RSA identities
+and real Wasm packages. No test project needs a listing in the public store.
+
+The native handshake includes pages, retained documents and dialogs. The host
+must be able to present permission requests and the management view for the
+lifetime of a signed Market operation. These features use the existing binary
+catalog and add no guest privileges or automatic consent.
 
 ## State ownership and recovery
 
