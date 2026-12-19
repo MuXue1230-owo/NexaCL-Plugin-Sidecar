@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from xml.etree import ElementTree
 
 PREFIX = 'NexaCL.PluginSidecar.native.'
 MARKER = 'native.bundle.v1'
@@ -27,6 +28,12 @@ def verify(image):
         env = dict(os.environ, TMP=str(scratch), TEMP=str(scratch), TMPDIR=str(scratch))
         env.pop('LD_LIBRARY_PATH', None)
         env.pop('DYLD_LIBRARY_PATH', None)
+
+        project = Path(__file__).resolve().parents[1] / 'src/PluginSidecar/PluginSidecar.csproj'
+        expected = ElementTree.parse(project).findtext('PropertyGroup/Version')
+        actual = subprocess.check_output([str(worker), '--version'], cwd=image_directory, env=env, timeout=30, text=True)
+        if not expected or actual.strip() != f'PluginSidecar {expected}':
+            raise ValueError('Worker version differs from the reviewed project version')
 
         def marked(name):
             folder = scratch / (PREFIX + name)

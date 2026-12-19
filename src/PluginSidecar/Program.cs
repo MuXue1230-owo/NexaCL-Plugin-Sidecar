@@ -1,6 +1,6 @@
 using Nexa.Sidecar.Transport;
 using PluginSidecar;
-if (args is ["--version"]) { Console.WriteLine("PluginSidecar 0.2.0-alpha.13"); return 0; }
+if (args is ["--version"]) { Console.WriteLine("PluginSidecar 0.2.0-alpha.14"); return 0; }
 bool probe = args is ["--native-runtime-smoke"];
 string? endpoint = args is ["--nexa-sidecar", "--endpoint", var value] ? value : null;
 if (!probe && endpoint is null)
