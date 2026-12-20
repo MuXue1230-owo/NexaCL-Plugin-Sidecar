@@ -1018,7 +1018,7 @@ consent retains its unverified-package warning. Cross-origin replacement require
 removing the existing installation first, preventing an older developer record
 from silently reappearing after a Market installation is disabled.
 
-The native peer catalog is pinned to NexaCL `42ad7a1a3c7279d1cbc093d765e87c98f3878fff` (shared packages `0.1.0-alpha.23`). Existing Host fingerprints and guest ABI 100 remain unchanged.
+The native peer catalog is pinned to NexaCL `0eb085dd28fe1a7bf43c35e0349d103b2b73915d914f32a8cf0a4cd2b4413fdc` (shared packages `0.1.0-alpha.23`). Existing Host fingerprints and guest ABI 100 remain unchanged.
 
 ## Native Market transfer service
 

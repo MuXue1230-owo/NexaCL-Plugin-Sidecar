@@ -1,4 +1,4 @@
-// Frozen binary discovery fixtures from NexaCL 42ad7a1a3c7279d1cbc093d765e87c98f3878fff.
+// Frozen binary discovery fixtures from NexaCL 0eb085dd28fe1a7bf43c35e0349d103b2b73915d914f32a8cf0a4cd2b4413fdc.
 // Changes require a verified shared-package pin; these are not runtime dispatch metadata.
 internal static partial class StandaloneRuntimeTests
 {

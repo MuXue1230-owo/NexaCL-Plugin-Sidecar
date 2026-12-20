@@ -35,7 +35,7 @@ NuGet source alongside nuget.org for third-party dependencies. Extract
 - [Runtime services and limits](docs/runtime-services.md)
 - [C/Wasm authoring](docs/wasm-sdk.md)
 - [Implemented and remaining acceptance](docs/roadmap.md)
-- [Source, tests and build instructions](https://github.com/Nexa-MC/PluginSidecar)
+- [Source, tests and build instructions](https://github.com/MuXue1230-owo/NexaCL-Plugin-Sidecar)
 
 The SDK exposes 380 current/legacy calls; the local kernel and Desktop adapters jointly implement the catalog.
 Desktop integration is described in docs/desktop-integration.md; production Market

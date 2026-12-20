@@ -33,7 +33,11 @@ Market 获取链路和签名发布验证仍是 SDK Beta 的发布前置条件。
 
 ## 构建与验证
 
-需要 .NET 10、Python 3.12+，以及支持 Wasm 的 Clang/LLD。以下使用 POSIX shell 语法：
+使用支持 SHA-256 的 Git、.NET SDK 10.0.403 和 Python 3.12 或更高版本。
+示例和完整测试还需要支持 Wasm 的 Clang 和 LLD。NexaCL 主仓会从本公开仓库的
+锁定提交编译 Worker，无需个人访问令牌或独立发布的二进制文件。
+[迁移记录](docs/repository-migration.md)中列出了提交对照和 Host 引用。
+以下命令适用于 POSIX shell。
 
 ```sh
 python eng/generate_abi100.py --verify

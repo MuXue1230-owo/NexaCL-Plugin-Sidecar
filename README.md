@@ -50,7 +50,11 @@ CI runs these checks and uploads the bundle on Windows, Linux and macOS.
 
 ## Build and validate
 
-Requires .NET 10 and Python 3.12+:
+Use [this SHA-256 checkout](docs/repository-migration.md), .NET SDK 10.0.403
+and Python 3.12 or newer. The sample and full test suite also need Clang and
+LLD with the Wasm target. The launcher builds the Worker directly from
+the reviewed commit in this repository. No separate binary download or
+personal access token is required for the public Worker source.
 
 ```sh
 python eng/generate_abi100.py --verify

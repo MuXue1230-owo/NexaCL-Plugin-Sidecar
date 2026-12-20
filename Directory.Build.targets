@@ -1,0 +1,14 @@
+<Project>
+  <!-- .NET 10.0.403 rejects 64-digit revisions in its GitHub URL builder.
+       Preserve the full Git object ID in the debugger's source mapping. -->
+  <Target Name="PluginGitHubSourceLink" BeforeTargets="_InitializeGitHubSourceLinkUrl">
+    <ItemGroup>
+      <SourceRoot Update="@(SourceRoot)"
+                  Condition="'%(SourceRoot.SourceControl)' == 'git' and '%(SourceRoot.SourceLinkUrl)' == ''
+                    and $([System.Text.RegularExpressions.Regex]::IsMatch('%(SourceRoot.RevisionId)', '^[a-f0-9]{64}$'))
+                    and $([System.Text.RegularExpressions.Regex]::IsMatch('%(SourceRoot.RepositoryUrl)', '^https://github\.com/[\w.-]+/[\w.-]+/?$'))">
+        <SourceLinkUrl>$([System.Text.RegularExpressions.Regex]::Replace('%(SourceRoot.RepositoryUrl)', '^https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?$', 'https://raw.githubusercontent.com/$1'))/%(SourceRoot.RevisionId)/*</SourceLinkUrl>
+      </SourceRoot>
+    </ItemGroup>
+  </Target>
+</Project>

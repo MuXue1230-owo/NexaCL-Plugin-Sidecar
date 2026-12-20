@@ -26,7 +26,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re, subprocess
           run, sha = os.environ['SOURCE_RUN'], os.environ['EXPECTED_SHA']
-          if not re.fullmatch(r'[0-9]+', run) or not re.fullmatch(r'[0-9a-f]{40}', sha):
+          if not re.fullmatch(r'[0-9]+', run) or not re.fullmatch(r'[0-9a-f]{64}', sha):
               raise SystemExit('Invalid source identity')
           data = json.loads(subprocess.check_output(['gh', 'api', f'repos/{os.environ["GH_REPO"]}/actions/runs/{run}']))
           if (data['head_sha'] != sha or data['conclusion'] != 'success'
