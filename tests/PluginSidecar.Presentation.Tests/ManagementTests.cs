@@ -3,6 +3,7 @@ using Nexa.Plugin.Hosting;
 using Nexa.Plugin.Sdk.Abi100;
 using Nexa.Plugin.Sdk.Abi100.Data;
 using Nexa.Sidecar.Protocol;
+using Nexa.Xsr.Renderer.Nxml;
 using PluginSidecar.Application;
 using PluginSidecar.Packages;
 using PluginSidecar.Presentation;
@@ -35,6 +36,7 @@ internal static partial class PresentationTests
             Check(host.Documents.All(view => view.Document.Target != "#NavigationSettings"
                 && view.Document.Files.Values.All(source => !source.Contains("NavigationItem", StringComparison.Ordinal))));
             Check(Nodes(Compile(Manager()).Root.Root).Any(node => node.Content == policy.Status));
+            Check(!Nodes(Compile(Manager()).Root.Root).Any(node => node.Content == "暂无已加载的插件"));
             await RejectedAsync(() => publisher.InvokeManagementAsync(oldImport).AsTask());
             await publisher.OpenManagerAsync(); Check(host.Visible == 0);
             await publisher.ReportVisibilityAsync();
@@ -50,6 +52,16 @@ internal static partial class PresentationTests
             }
             policy = new(true, false, true, false, "Ready");
             await publisher.InvokeManagementAsync(import); Check(effects.Imports == 1);
+            policy = policy with { Status = "", DeveloperMode = false };
+            await publisher.SynchronizeAsync();
+            var empty = Compile(Manager()).Root.Root;
+            Check(empty.Label == "插件" && empty.DismissCommand is null);
+            Check(!Nodes(empty).Any(node => node.Content == "插件"));
+            Check(Nodes(empty).Any(node => node.Content == "暂无已加载的插件"));
+            Check(Nodes(empty).Any(node => node.ImageSource == "lucide/blocks"));
+            Check(!Nodes(empty).Single(node => node.Content == "加载开发包").IsVisible);
+            Check(Nodes(empty).Count(node => node.Key?.StartsWith("PluginWorkspace_", StringComparison.Ordinal) == true) == 1);
+            policy = policy with { DeveloperMode = true };
             using var package = VerifiedPluginPackage.Parse(await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(sample))!, "advanced.zip")),
                 "example.advanced", "1.0.0");
             var load = await app.LoadAsync(package, package.Manifest.RequestedPermissions, default);
@@ -58,6 +70,23 @@ internal static partial class PresentationTests
             Check(host.Documents.Count == 3 && host.Views.Count == 2);
             await RejectedAsync(() => publisher.InvokeManagementAsync(import).AsTask());
             var page = app.Snapshot().Pages.Single();
+            var manager = Manager();
+            var running = Nodes(Compile(manager).Root.Root).ToArray();
+            Check(running.Any(node => node.Content == "example.advanced"));
+            Check(running.Any(node => node.Content == "版本 1.0.0 · 运行中"));
+            Check(running.Single(node => node.Content == "停用").Enabled);
+            var link = running.Single(node => node.Content == page.Title);
+            Check(link.Label == page.Title && link.Focusable && link.Clickable && link.IsVisible);
+            var button = System.Xml.Linq.XElement.Parse(manager.Document.Files["manager.nxml"]).Descendants("Button")
+                .Single(node => (string?)node.Attribute("Argument") == link.Argument);
+            Check((string?)button.Attribute("WrapText") == "true" && button.Attribute("Height") is null);
+            // Recompile a long literal in the same model slot. The title cannot create markup or change the action.
+            string longTitle = string.Concat(Enumerable.Repeat("很长的页面标题 <Button/> {data private} ", 8));
+            var model = new Dictionary<string, string>(manager.Model);
+            model[model.Single(pair => pair.Value == page.Title).Key] = longTitle;
+            var expanded = new NxmlExtensionProgram(manager.Document.EntryPoint, manager.Document.Files).Compile(model);
+            var longLink = Nodes(expanded.Root.Root).Single(node => node.Content == longTitle);
+            Check(longLink.Label == longTitle && longLink.Argument == link.Argument && longLink.Focusable);
             byte[] open = Form(Manager(), page.Title);
             await publisher.InvokeManagementAsync(open); Check(host.Visible == 1);
             await publisher.ReportVisibilityAsync();
@@ -119,6 +148,9 @@ internal static partial class PresentationTests
             await RejectedAsync(() => publisher.InvokeManagementAsync(disable).AsTask());
             await RejectedAsync(() => publisher.InvokeManagementAsync(open).AsTask());
             await publisher.SynchronizeAsync(); Check(host.Documents.Count == 1);
+            var stopped = Nodes(Compile(Manager()).Root.Root).ToArray();
+            Check(stopped.Any(node => node.Content == "版本 1.0.0 · 已停用"));
+            Check(!stopped.Any(node => node.Content == "停用" || node.Content == page.Title));
             effects.Block = true;
             import = Form(Manager(), "加载开发包");
             var pending = publisher.InvokeManagementAsync(import).AsTask();

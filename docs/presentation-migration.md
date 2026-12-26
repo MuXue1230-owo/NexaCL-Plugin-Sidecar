@@ -261,16 +261,22 @@ are loaded.
 Construct `PluginPagePublisher` with `PluginManagementOptions` to opt into this
 owner. Omitting the options preserves the ordinary-page-only mode. The Worker
 supplies a current-policy reader, an `IPluginManagementActions` implementation,
-localized labels and, optionally, a general navigation anchor. The default anchor
-is `#NavigationSettings`. These are trusted composition inputs, not guest SDK
-operations. The deployed Worker has not enabled this owner yet.
+localized labels and an optional legacy navigation anchor retained for API compatibility.
+These are trusted composition inputs. Market opens the manager through the
+existing command. The manager publishes no navigation item. It supplies the page
+label once and leaves the title bar and return action to the Host.
 
-The publisher includes a management page and a navigation item before the anchor.
-The page lists known installations, their states, active-load disable controls and
-links to ordinary pages. Each active load with workspace content or registered
-commands receives a separate NXML fragment mounted into a private manager slot.
-Everything uses the existing generated Host presentation and page-control clients;
-the Host receives no plugin status, registration or management DTO.
+The scrollable body prioritizes policy feedback over the empty state. Each
+known installation gets a card with its
+identifier, version, localized lifecycle state and any diagnostic. Unknown states
+remain visible verbatim. Only an active load has a disable action. Import stays
+hidden when unavailable. Ordinary page links keep their full label and support
+keyboard focus. Values remain literal model data, including long labels and errors.
+
+Each active load with workspace content or registered commands receives a
+separate NXML fragment mounted into a private manager slot.
+Everything uses the existing generated Host presentation and page-control clients.
+The Host receives no plugin status, registration or management DTO.
 
 Register two distinct generated-DTO commands in the Worker:
 

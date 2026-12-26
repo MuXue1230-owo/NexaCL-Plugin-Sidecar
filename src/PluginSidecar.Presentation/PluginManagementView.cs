@@ -62,34 +62,77 @@ internal sealed class PluginManagementView : IPluginHostView
             writer.WriteAttributeString("Key", key); writer.WriteAttributeString("Label", Data(labels.Title));
             writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Scroll", "true");
             writer.WriteAttributeString("Spacing", "16"); writer.WriteAttributeString("Padding", "24");
-            Text(labels.Title, heading: true);
             if (policy.Status.Length > 0) Text(policy.Status);
-            else if (!snapshot.Plugins.Any()) Text("暂无已加载的插件");
-            Button(labels.Import, Action(new(PluginManagementActionKind.Import), "import"), policy.CanImport, hideDisabled: true);
+            else if (snapshot.Plugins.IsEmpty)
+            {
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Background", "#F4F6FA");
+                writer.WriteAttributeString("CornerRadius", "14");
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Padding", "28");
+                writer.WriteAttributeString("Spacing", "12");
+                PluginIcon("40", centered: true);
+                Text("暂无已加载的插件", centered: true);
+                writer.WriteEndElement(); writer.WriteEndElement();
+            }
+            Button(labels.Import, Action(new(PluginManagementActionKind.Import), "import"), policy.CanImport, "lucide/package-plus", hideDisabled: true);
             writer.WriteStartElement("Dynamic"); writer.WriteAttributeString("Key", slot); writer.WriteEndElement();
             foreach (var plugin in snapshot.Plugins.OrderBy(p => p.Id, StringComparer.Ordinal))
             {
-                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Spacing", "8"); writer.WriteAttributeString("Padding", "12");
-                Text(plugin.Id + " " + plugin.Version); Text(plugin.State + (plugin.Error is null ? "" : " · " + plugin.Error));
-                var owner = active.SingleOrDefault(p => p.PluginId == plugin.Id);
-                if (owner is not null) Button(labels.Disable, Action(new(PluginManagementActionKind.Disable, owner), "disable:" + owner.LoadInstanceId.ToString("N")), !policy.Busy);
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("CornerRadius", "14");
+                writer.WriteAttributeString("Background", "#FFFFFF");
+                writer.WriteAttributeString("Border", "#DAE1EB"); writer.WriteAttributeString("BorderWidth", "1");
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Padding", "16"); writer.WriteAttributeString("Spacing", "10");
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Orientation", "Horizontal"); writer.WriteAttributeString("Spacing", "14");
+                PluginIcon("32");
+                writer.WriteStartElement("StackPanel"); writer.WriteAttributeString("Weight", "1"); writer.WriteAttributeString("Spacing", "4");
+                writer.WriteAttributeString("VerticalAlignment", "Center");
+                Text(plugin.Id, heading: true);
+                Text("版本 " + plugin.Version + " · " + StateLabel(plugin.State));
                 writer.WriteEndElement();
+                var owner = active.SingleOrDefault(p => p.PluginId == plugin.Id);
+                if (owner is not null)
+                    Button(labels.Disable, Action(new(PluginManagementActionKind.Disable, owner), "disable:" + owner.LoadInstanceId.ToString("N")),
+                        !policy.Busy, compact: true);
+                writer.WriteEndElement();
+                if (plugin.Error is { Length: > 0 }) Text(plugin.Error);
+                writer.WriteEndElement(); writer.WriteEndElement();
             }
             foreach (var page in pages)
                 Button(snapshot.Pages.Single(p => p.Owner == page.Owner && p.Page.Id == page.Page).Title,
-                    Action(new(PluginManagementActionKind.OpenPage, page.Owner, page.Page), "page:" + page.Owner.LoadInstanceId.ToString("N") + ":" + page.Page.Value), !policy.Busy);
+                    Action(new(PluginManagementActionKind.OpenPage, page.Owner, page.Page), "page:" + page.Owner.LoadInstanceId.ToString("N") + ":" + page.Page.Value),
+                    !policy.Busy, "lucide/chevron-right");
             writer.WriteEndElement(); writer.WriteEndElement(); writer.WriteEndElement();
-            void Text(string value, bool heading = false)
+            void PluginIcon(string size, bool centered = false)
+            {
+                writer.WriteStartElement("Image"); writer.WriteAttributeString("Source", "lucide/blocks");
+                writer.WriteAttributeString("Width", size); writer.WriteAttributeString("Height", size);
+                writer.WriteAttributeString("Foreground", "#305791"); writer.WriteAttributeString("VerticalAlignment", "Center");
+                if (centered) writer.WriteAttributeString("HorizontalAlignment", "Center");
+                writer.WriteEndElement();
+            }
+            void Text(string value, bool heading = false, bool centered = false)
             {
                 writer.WriteStartElement("Text"); writer.WriteAttributeString("Content", Data(value));
-                writer.WriteAttributeString("FontSize", heading ? "24" : "13"); writer.WriteAttributeString("WrapText", "true");
-                writer.WriteAttributeString("Height", heading ? "36" : "44");
+                writer.WriteAttributeString("FontSize", heading ? "17" : "14"); writer.WriteAttributeString("WrapText", "true");
+                writer.WriteAttributeString("Foreground", heading ? "#343D4A" : "#606C7C");
+                if (heading) writer.WriteAttributeString("FontWeight", "600");
+                if (centered) writer.WriteAttributeString("HorizontalAlignment", "Center");
                 writer.WriteAttributeString("Localize", "false"); writer.WriteEndElement();
             }
-            void Button(string title, string token, bool enabled, bool hideDisabled = false)
+            void Button(string title, string token, bool enabled, string? icon = null, bool hideDisabled = false, bool compact = false)
             {
-                writer.WriteStartElement("Button"); writer.WriteAttributeString("Content", Data(title));
-                writer.WriteAttributeString("Height", "40");
+                string label = Data(title);
+                writer.WriteStartElement("Button"); writer.WriteAttributeString("Content", label); writer.WriteAttributeString("Label", label);
+                if (icon is not null) writer.WriteAttributeString("Icon", icon);
+                writer.WriteAttributeString("FontSize", "14");
+                writer.WriteAttributeString("MinHeight", "44"); writer.WriteAttributeString("WrapText", "true");
+                writer.WriteAttributeString("CornerRadius", "10"); writer.WriteAttributeString("Background", "#F4F6FA");
+                writer.WriteAttributeString("Foreground", compact ? "#343D4A" : "#0B5BCB");
+                writer.WriteAttributeString("Border", "#DAE1EB"); writer.WriteAttributeString("BorderWidth", "1");
+                if (compact)
+                {
+                    writer.WriteAttributeString("Width", "88"); writer.WriteAttributeString("VerticalAlignment", "Center");
+                    writer.WriteAttributeString("TextAlignment", "Center");
+                }
                 writer.WriteAttributeString("Localize", "false"); writer.WriteAttributeString("Command", Command);
                 writer.WriteAttributeString("Argument", token); writer.WriteAttributeString("Enabled", Data(enabled ? "true" : "false"));
                 if (hideDisabled) writer.WriteAttributeString("IsVisible", Data(enabled ? "true" : "false"));
@@ -100,4 +143,33 @@ internal sealed class PluginManagementView : IPluginHostView
         Model = new ReadOnlyDictionary<string, string>(model);
         _ = PluginNxmlAssets.Create(Document.EntryPoint, Document.Files).Compile(model);
     }
+
+    private static string StateLabel(string state) => state switch
+    {
+        "Loading" => "加载中",
+        "Stopped" => "已停用",
+        nameof(LoadState.Discovered) => "已发现",
+        nameof(LoadState.Verifying) => "验证中",
+        nameof(LoadState.Verified) => "已验证",
+        nameof(LoadState.PreInitializing) => "预初始化中",
+        nameof(LoadState.Negotiated) => "已协商",
+        nameof(LoadState.Planned) => "已排入加载计划",
+        nameof(LoadState.Initializing) => "初始化中",
+        nameof(LoadState.Initialized) => "已初始化",
+        nameof(LoadState.PostInitializing) => "后续初始化中",
+        nameof(LoadState.Bound) => "已绑定",
+        nameof(LoadState.Checking) => "检查中",
+        nameof(LoadState.Checked) => "已检查",
+        nameof(LoadState.Finalizing) => "完成加载中",
+        nameof(LoadState.Prepared) => "已就绪",
+        nameof(LoadState.Active) => "运行中",
+        nameof(LoadState.Aborting) => "正在中止",
+        nameof(LoadState.Failed) => "加载失败",
+        nameof(LoadState.BlockedConflict) => "冲突阻止了加载",
+        nameof(LoadState.Quiescing) => "正在等待任务结束",
+        nameof(LoadState.Stopping) => "正在停用",
+        nameof(LoadState.Unloaded) => "已卸载",
+        nameof(LoadState.SessionLost) => "会话已断开",
+        _ => state
+    };
 }
