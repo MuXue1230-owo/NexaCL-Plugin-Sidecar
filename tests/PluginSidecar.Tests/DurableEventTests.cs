@@ -145,7 +145,12 @@ internal static class DurableEventTests
         internal string? SubscribeError,DuplicateError,ScopeError;
         internal SubscriptionLifetime SubscriptionLifetime=SubscriptionLifetime.Resumable;
         internal ReentryPolicy Policy=ReentryPolicy.Queue;
-        internal int Failures,Calls,Active,MaximumActive;
+        internal int Failures;
+        private readonly object _activityGate = new();
+        private int _calls, _active, _maximumActive;
+        internal int Calls { get { lock (_activityGate) return _calls; } }
+        internal int Active { get { lock (_activityGate) return _active; } }
+        internal int MaximumActive { get { lock (_activityGate) return _maximumActive; } }
         internal TaskCompletionSource? CheckupGate;internal TaskCompletionSource InCheckup=new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal Channel<string> Received=Channel.CreateUnbounded<string>();
         internal System.Collections.Concurrent.ConcurrentDictionary<string,TaskCompletionSource> Blocks=[];private ulong _handler;
@@ -157,7 +162,14 @@ internal static class DurableEventTests
         {
             _handler=context.Callbacks.Register("event",async(value,options)=>
             {
-                Interlocked.Increment(ref Calls);int active=Interlocked.Increment(ref Active);MaximumActive=Math.Max(MaximumActive,active);BeforeActivation|=!Activated;
+                // Publish the new count and its peak together before the test can observe either.
+                lock (_activityGate)
+                {
+                    _calls++;
+                    _active++;
+                    _maximumActive = Math.Max(_maximumActive, _active);
+                    BeforeActivation |= !Activated;
+                }
                 try
                 {
                     if(Hold)
@@ -170,7 +182,7 @@ internal static class DurableEventTests
                     var envelope=EventEnvelope.Read(value);Check(envelope.Origin=="publisher");Received.Writer.TryWrite(TextResult.Read(envelope.Payload).Text);
                     return AbiReply<AbiValue>.Ok(Empty.Write(new()));
                 }
-                finally{Interlocked.Decrement(ref Active);}
+                finally { lock (_activityGate) _active--; }
             }).Value;
             var draft=new Abi100Draft(Ok(await context.Negotiator.GetABIContext(100,Options())));
             foreach(var contract in Abi100Catalog.Operations.Where(o=>Groups.Contains(o.Group)).Select(o=>o.ContractId).Distinct())draft=draft.Require(contract);
