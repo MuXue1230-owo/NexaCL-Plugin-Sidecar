@@ -3,7 +3,8 @@ using Nexa.Plugin.MarketDelivery;
 
 namespace PluginSidecar;
 
-internal enum MarketTransferVerb : byte { Begin = 1, Append = 2, Finish = 3, Status = 4, Abort = 5 }
+internal enum MarketTransferVerb : byte { Begin = 1, Append = 2, Finish = 3, Status = 4, Abort = 5, Inspect = 6, OpenManager = 7 }
+internal enum MarketControlStatus : byte { Ready = 1, LocalOnly = 2, Busy = 3, Opened = 4 }
 internal enum MarketTransferPhase : byte { Receiving = 1, Installing = 2, Installed = 3, Declined = 4, Failed = 5, Aborted = 6 }
 internal sealed record MarketTransferRequest(MarketTransferVerb Verb, Guid Operation, string Id = "", string Version = "", string Subject = "", int Offset = 0, byte[]? Chunk = null);
 internal sealed record MarketTransferReply(MarketTransferPhase Phase, int Offset, byte[] DevicePublicKey, string Error = "");
@@ -43,6 +44,19 @@ internal static class PluginMarketWire
         { writer.Write(request.Offset); Blob(writer, request.Chunk ?? []); }
         writer.Flush(); return stream.ToArray();
     }
+    // Controls have no transfer state. In particular they can never return a device key.
+    internal static byte[] ControlReply(MarketTransferVerb verb, MarketControlStatus status)
+    {
+        if (verb is not (MarketTransferVerb.Inspect or MarketTransferVerb.OpenManager) || !Enum.IsDefined(status)
+            || (verb == MarketTransferVerb.OpenManager) != (status == MarketControlStatus.Opened))
+            throw new InvalidDataException("Invalid Market control.");
+        byte[] bytes = new byte[6];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes, Magic);
+        bytes[4] = (byte)verb;
+        bytes[5] = (byte)status;
+        return bytes;
+    }
+
     internal static byte[] Encode(MarketTransferReply reply)
     {
         using var stream = new MemoryStream(); using var writer = new BinaryWriter(stream, Utf8, true);

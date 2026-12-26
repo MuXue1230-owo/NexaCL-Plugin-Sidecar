@@ -6,6 +6,25 @@ entitlement. Market Sidecar uses the current NexaCL account to acquire it.
 PluginSidecar verifies it, asks the user to approve the declared permissions, and
 loads the Wasm plugin. The launcher requires none of these components to start.
 
+## Version compatibility
+
+Plugin 0.2.0-alpha.15 pairs with Market 1.3.0 from launcher
+2.0.0.alpha.37. Earlier launchers retain their standalone plugin entry.
+This change keeps the pinned Host package contract and the existing
+permission checks. Registration and activation do not depend on a
+connected Market peer.
+
+## Opening the plugin manager
+
+Market provides the entry to the existing Plugin-owned manager page. Plugin no
+longer publishes its own sidebar item. The authenticated NPM1 service accepts
+verb 6 for delivery readiness and verb 7 to open this one page. These calls use
+no cloud credentials and cannot select a guest page or grant permissions. A
+locked device key or missing publisher pin leaves local management available
+but prevents any package transfer. An absent runtime leaves catalog browsing
+and the user's cloud library available from Market. No Host ABI change is
+required. See the Market migration note PLUG-XSR-032.
+
 ## Before enabling delivery
 
 1. Apply PluginCenter-Server migration `0043_plugin_delivery.sql` to the intended
@@ -54,10 +73,11 @@ not need a Market bearer token. Moving the records without the OS-protected devi
 identity does not transfer their entitlement to another device.
 
 The native query `sidecar.service.plugins.market` accepts only a Host-authenticated
-Market caller. Its NPM1 payload carries Begin, Append, Finish, Status and Abort,
-with 48 KiB chunks and sequential offsets. Finish admits one installation and
+Market caller. Its NPM1 control verbs are Inspect and OpenManager. Transfers use
+Begin, Append, Finish, Status and Abort with 48 KiB chunks and sequential
+offsets. Finish admits one installation and
 returns immediately. Market polls while native consent is pending. Two minutes
-without activity retires the transfer; the client caps acquisition at 90 seconds
+without activity retires the transfer. The client caps acquisition at 90 seconds
 and consent at ten minutes. Logout and shutdown cancel admitted work. Abort is
 not an uninstall operation and cannot reverse an effect already committed. After
 a lost reply, inspect plugin management before retrying an installation.

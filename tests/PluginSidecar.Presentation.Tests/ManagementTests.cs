@@ -31,8 +31,9 @@ internal static partial class PresentationTests
             byte[] oldImport = Form(Manager(), "加载开发包");
             await RejectedAsync(() => publisher.InvokeManagementAsync(oldImport).AsTask());
             await publisher.SynchronizeAsync();
-            Check(host.Documents.Count == 2 && host.Views.Count == 0);
-            Check(host.Documents.Any(view => view.Document.Target == "#NavigationSettings" && view.Document.Operation == SidecarNxmlOperation.Before));
+            Check(host.Documents.Count == 1 && host.Views.Count == 0);
+            Check(host.Documents.All(view => view.Document.Target != "#NavigationSettings"
+                && view.Document.Files.Values.All(source => !source.Contains("NavigationItem", StringComparison.Ordinal))));
             Check(Nodes(Compile(Manager()).Root.Root).Any(node => node.Content == policy.Status));
             await RejectedAsync(() => publisher.InvokeManagementAsync(oldImport).AsTask());
             await publisher.OpenManagerAsync(); Check(host.Visible == 0);
@@ -54,11 +55,11 @@ internal static partial class PresentationTests
             var load = await app.LoadAsync(package, package.Manifest.RequestedPermissions, default);
             Check(load.State == LoadState.Active);
             await publisher.SynchronizeAsync();
-            Check(host.Documents.Count == 4 && host.Views.Count == 2);
+            Check(host.Documents.Count == 3 && host.Views.Count == 2);
             await RejectedAsync(() => publisher.InvokeManagementAsync(import).AsTask());
             var page = app.Snapshot().Pages.Single();
             byte[] open = Form(Manager(), page.Title);
-            await publisher.InvokeManagementAsync(open); Check(host.Visible == 2);
+            await publisher.InvokeManagementAsync(open); Check(host.Visible == 1);
             await publisher.ReportVisibilityAsync();
             if (retained)
             {
@@ -117,7 +118,7 @@ internal static partial class PresentationTests
             Check(effects.Disabled == load.Identity && !app.Runtime.Active.Contains(load.Identity));
             await RejectedAsync(() => publisher.InvokeManagementAsync(disable).AsTask());
             await RejectedAsync(() => publisher.InvokeManagementAsync(open).AsTask());
-            await publisher.SynchronizeAsync(); Check(host.Documents.Count == 2);
+            await publisher.SynchronizeAsync(); Check(host.Documents.Count == 1);
             effects.Block = true;
             import = Form(Manager(), "加载开发包");
             var pending = publisher.InvokeManagementAsync(import).AsTask();

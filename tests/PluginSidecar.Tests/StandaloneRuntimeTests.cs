@@ -40,6 +40,7 @@ internal static partial class StandaloneRuntimeTests
                         await Rejected(() => runtime.QueryAsync(1, MarketServiceTests.Envelope([], Guid.NewGuid()), default).AsTask());
                     }
                     await Until(() => host.Button("加载开发包") is not null, runtime);
+                    if (!nativeHttp) await MarketControls(runtime, host, MarketControlStatus.LocalOnly);
                     Check(networks == (nativeHttp ? 0 : 1) && host.Discoveries.Count == (nativeHttp ? 17 : 16));
                     Check(Directory.Exists(Path.Combine(sessionRoot, "plugins", "storage")));
                     await runtime.ExecuteAsync(2, Form(host.Button("加载开发包")!), default);
@@ -133,7 +134,7 @@ internal static partial class StandaloneRuntimeTests
         private View[] _views = [];
         private long _revision;
         internal bool Ready = true, Developer = true, Remember;
-        internal int Confirmations, Picks;
+        internal int Confirmations, Picks, ManagerOpens;
         internal readonly HashSet<uint> Discoveries = [];
         internal readonly TaskCompletionSource ContextRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal SidecarHostRequestClient Requests { get; }
@@ -217,6 +218,10 @@ internal static partial class StandaloneRuntimeTests
                                 reconciled[i] = new(document, Model());
                             }
                             _views = reconciled; _revision++; break;
+                        case 1281:
+                            Check(reader.ReadInt64() == _revision && reader.ReadInt32() == 0);
+                            Check(_views.Length > 0 && _views[0].Document.EntryPoint == "manager.nxml");
+                            ManagerOpens++; break;
                         case 1280:
                         case 3584:
                             Check(reader.ReadInt64() == _revision); writer.Write(true); writer.Write(_revision); writer.Write(0); break;

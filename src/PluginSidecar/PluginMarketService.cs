@@ -37,13 +37,29 @@ internal sealed class PluginMarketService : IAsyncDisposable
         _expiry = new(_ => Sweep(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
-    internal async ValueTask<byte[]> InvokeAsync(SidecarBinaryValue input, CancellationToken token)
+    internal sealed class AuthenticatedCall
     {
-        token.ThrowIfCancellationRequested();
-        var envelope = SidecarPeerService.DecodeRequest(input);
-        if (envelope.CallerPackage != PluginMarketWire.Caller) throw new UnauthorizedAccessException("Market caller required.");
-        Guid caller = Guid.ParseExact(envelope.CallerSession, "N");
-        var request = PluginMarketWire.Decode(envelope.Payload); var key = (caller, request.Operation);
+        internal Guid Caller { get; }
+        internal MarketTransferRequest Request { get; }
+        internal AuthenticatedCall(SidecarBinaryValue input, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var envelope = SidecarPeerService.DecodeRequest(input);
+            if (envelope.CallerPackage != PluginMarketWire.Caller) throw new UnauthorizedAccessException("Market caller required.");
+            Caller = Guid.ParseExact(envelope.CallerSession, "N");
+            Request = PluginMarketWire.Decode(envelope.Payload);
+        }
+    }
+
+    internal ValueTask<byte[]> InvokeAsync(SidecarBinaryValue input, CancellationToken token)
+        => InvokeTransferAsync(new(input, token), token);
+
+    internal async ValueTask<byte[]> InvokeTransferAsync(AuthenticatedCall call, CancellationToken token)
+    {
+        var request = call.Request;
+        if (request.Verb is MarketTransferVerb.Inspect or MarketTransferVerb.OpenManager)
+            throw new InvalidDataException("Not a transfer operation.");
+        var key = (call.Caller, request.Operation);
         Entry entry; Task? retiring = null;
         lock (_gate)
         {

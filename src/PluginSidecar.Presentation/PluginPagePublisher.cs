@@ -224,7 +224,7 @@ public sealed partial class PluginPagePublisher : IAsyncDisposable
                 || r.Kind == "replacements" && UIViewReplacement.Read(r.Value).View == PluginApplication.WorkspaceView))
             .Select(r => r.Owner).Distinct().OrderBy(owner => owner.PluginId, StringComparer.Ordinal)
             .Select(owner => PluginWorkspaceCompiler.Prepare(owner, ui, pages, manager.WorkspaceTarget, epoch)).ToArray();
-        return new([.. ordinary, .. workspace, .. dialogs], manager, [manager, manager.Navigation, .. ordinary, .. workspace, .. dialogs]);
+        return new([.. ordinary, .. workspace, .. dialogs], manager, [manager, .. ordinary, .. workspace, .. dialogs]);
     }
 
     private Candidate PrepareRetained(PluginPresentation snapshot, PluginPage[] pages, PluginAdvancedUi ui)
@@ -249,7 +249,7 @@ public sealed partial class PluginPagePublisher : IAsyncDisposable
             .Select(r => r.Owner).Distinct().OrderBy(owner => owner.PluginId, StringComparer.Ordinal)
             .Select(owner => PrepareView(owner, PluginApplication.WorkspaceView, true,
                 epoch => PluginWorkspaceCompiler.Prepare(owner, ui, pages, manager.WorkspaceTarget, epoch))).ToArray();
-        return new([.. ordinary, .. workspace, .. dialogs], manager, [manager, manager.Navigation, .. ordinary, .. workspace, .. dialogs]);
+        return new([.. ordinary, .. workspace, .. dialogs], manager, [manager, .. ordinary, .. workspace, .. dialogs]);
     }
 
     private sealed record Candidate(PluginPreparedView[] Guests, PluginManagementView? Manager, IPluginHostView[] Documents);

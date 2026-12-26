@@ -6,6 +6,30 @@ using PluginSidecar.Protection;
 
 internal static partial class StandaloneRuntimeTests
 {
+    private static async Task MarketControls(StandalonePluginRuntime runtime, NativeHost host, MarketControlStatus expected)
+    {
+        Guid caller = Guid.NewGuid();
+        byte[] Request(MarketTransferVerb verb) => PluginMarketWire.Encode(new MarketTransferRequest(verb, Guid.NewGuid()));
+        Task<byte[]> Send(byte[] payload, string callerName = PluginMarketWire.Caller, CancellationToken token = default)
+            => runtime.QueryAsync(1, MarketServiceTests.Envelope(payload, caller, callerName), token).AsTask();
+        var inspect = await Send(Request(MarketTransferVerb.Inspect));
+        Check(inspect.AsSpan().SequenceEqual(new byte[] { 0x4e, 0x50, 0x4d, 0x31, 6, (byte)expected }));
+        Check(host.Views.All(view => view.Document.Target != "#NavigationSettings"));
+        byte[] open = Request(MarketTransferVerb.OpenManager);
+        await Rejected(() => Send([.. open, 1]));
+        await Rejected(() => Send(open, token: new CancellationToken(canceled: true)));
+        bool denied = false;
+        try { await Send(open, "Example.Unauthorized.Sidecar"); }
+        catch (UnauthorizedAccessException) { denied = true; }
+        Check(denied && host.ManagerOpens == 0);
+        if (expected == MarketControlStatus.LocalOnly)
+            await Rejected(() => Send(PluginMarketWire.Encode(new MarketTransferRequest(MarketTransferVerb.Begin,
+                Guid.NewGuid(), "example.desktop", "1.0.0", "account"))));
+        var opened = await Send(open);
+        Check(opened.AsSpan().SequenceEqual(new byte[] { 0x4e, 0x50, 0x4d, 0x31, 7, 4 }));
+        Check(host.ManagerOpens == 1 && host.Picks == 0 && host.Confirmations == 0);
+    }
+
     private static async Task MarketComposition(string parent, string package)
     {
         string root = Path.Combine(parent, "normal-market"); Directory.CreateDirectory(root);
@@ -15,6 +39,8 @@ internal static partial class StandaloneRuntimeTests
         await using (var runtime = Runtime())
         {
             await runtime.ActivateAsync(host.Requests, default);
+            await Until(() => host.Views.Any(view => view.Document.EntryPoint == "manager.nxml"), runtime);
+            await MarketControls(runtime, host, MarketControlStatus.Ready);
             Guid caller = Guid.NewGuid(), operation = Guid.NewGuid();
             async Task<MarketTransferReply> Send(MarketTransferRequest request) => PluginMarketWire.DecodeReply(await runtime.QueryAsync(1,
                 MarketServiceTests.Envelope(PluginMarketWire.Encode(request), caller), default));

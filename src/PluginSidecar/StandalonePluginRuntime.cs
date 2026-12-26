@@ -196,9 +196,29 @@ internal sealed class StandalonePluginRuntime(
 
     public ValueTask<byte[]> QueryAsync(uint contract, SidecarBinaryValue input, CancellationToken token)
     {
-        if (!Policy().CanLoadMarket || contract != 1 || _marketService is null)
+        var policy = Policy();
+        if (!policy.Ready || contract != 1 || _publisher is null || input.CodecId != SidecarWireCodecs.GeneratedDto)
             throw new InvalidOperationException("plugin.market.service-unavailable");
-        return _marketService.InvokeAsync(input, token);
+        var call = new PluginMarketService.AuthenticatedCall(input, token);
+        // Only the authenticated Market session can inspect readiness or open this fixed manager.
+        // Neither control can install, enable, disable, import, or select a guest page.
+        if (call.Request.Verb == MarketTransferVerb.Inspect)
+        {
+            var status = !policy.CanLoadMarket || _marketService is null ? MarketControlStatus.LocalOnly
+                : _management?.IsBusy == true ? MarketControlStatus.Busy : MarketControlStatus.Ready;
+            return ValueTask.FromResult(PluginMarketWire.ControlReply(MarketTransferVerb.Inspect, status));
+        }
+        if (call.Request.Verb == MarketTransferVerb.OpenManager) return OpenManagerAsync(_publisher, token);
+        if (!policy.CanLoadMarket || _marketService is null)
+            throw new InvalidOperationException("plugin.market.service-unavailable");
+        return _marketService.InvokeTransferAsync(call, token);
+    }
+
+    private async ValueTask<byte[]> OpenManagerAsync(PluginPagePublisher publisher, CancellationToken token)
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token, _stop.Token);
+        await publisher.OpenManagerAsync(lifetime.Token).ConfigureAwait(false);
+        return PluginMarketWire.ControlReply(MarketTransferVerb.OpenManager, MarketControlStatus.Opened);
     }
 
     public ValueTask DisposeAsync() { lock (_lifecycle) return new(_disposal ??= DisposeCoreAsync()); }

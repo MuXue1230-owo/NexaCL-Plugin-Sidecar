@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.0-alpha.14</Version><IsAotCompatible>true</IsAotCompatible></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><Version>0.2.0-alpha.15</Version><IsAotCompatible>true</IsAotCompatible></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../PluginSidecar.WasmRuntime/PluginSidecar.WasmRuntime.csproj" />
     <ProjectReference Include="../PluginSidecar.Business/PluginSidecar.Business.csproj" />
