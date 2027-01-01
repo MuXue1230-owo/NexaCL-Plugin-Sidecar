@@ -144,6 +144,7 @@ internal static partial class PresentationTests
             await RejectedAsync(() => publisher.SetOpenAsync(loaded.Identity with { LoadInstanceId = Guid.NewGuid() }, page.Page.Id, false).AsTask());
             Check(host.Visible == 0);
             await publisher.ReportVisibilityAsync();
+            Check(host.VisibilityReads == 1);
             await publisher.SetOpenAsync(loaded.Identity, page.Page.Id, false); Check(host.Visible == -1);
             var reference = await publisher.InvokeActionAsync(form);
             var read = Abi100Catalog.Operations.Single(o => o.Group == "Tasks" && o.Name == "Read");
@@ -218,6 +219,15 @@ internal static partial class PresentationTests
             await RejectedAsync(() => publisher.InvokeActionAsync(form).AsTask());
             await RejectedAsync(() => publisher.SetOpenAsync(loaded.Identity, page.Page.Id, true).AsTask());
             await publisher.SynchronizeAsync(); Check(host.Views.Count == 0 && host.Revision == (retained ? 8 : 7));
+            int earlier = host.VisibilityReads;
+            await publisher.ReportVisibilityAsync();
+            Check(host.VisibilityReads == earlier);
+            // Exercise shutdown with a real outstanding query, now that an empty
+            // publisher no longer needs the Host after the last page retires.
+            using var again = VerifiedPluginPackage.Parse(bytes, "example.desktop", "1.0.0");
+            var restarted = await app.LoadAsync(again, again.Manifest.RequestedPermissions, default);
+            Check(restarted.State == LoadState.Active);
+            await publisher.SynchronizeAsync();
             host.BlockVisibility = true;
             var waiting = publisher.ReportVisibilityAsync().AsTask();
             await host.VisibilityEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -239,7 +249,7 @@ internal static partial class PresentationTests
     private class TestPageHost : IPluginPresentationHost
     {
         internal long Revision;
-        internal int Replacements, ModelUpdates, Visible = -1;
+        internal int Replacements, ModelUpdates, VisibilityReads, Visible = -1;
         internal bool LoseAcknowledgement, BlockVisibility;
         internal TaskCompletionSource VisibilityEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal IReadOnlyList<IPluginHostView> Documents = [];
@@ -258,6 +268,7 @@ internal static partial class PresentationTests
         public async ValueTask<IReadOnlyList<int>> ReadVisibleAsync(long revision, CancellationToken token)
         {
             Check(revision == Revision);
+            VisibilityReads++;
             if (BlockVisibility) { VisibilityEntered.TrySetResult(); await Task.Delay(Timeout.InfiniteTimeSpan, token); }
             return Visible < 0 ? [] : [Visible];
         }

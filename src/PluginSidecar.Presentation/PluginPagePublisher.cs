@@ -55,6 +55,11 @@ public sealed partial class PluginPagePublisher : IAsyncDisposable
         {
             token.ThrowIfCancellationRequested();
             var snapshot = _application.Snapshot();
+            // No guest inputs exist in this state. The acknowledged manager is fully
+            // determined by its immutable options and the live installation policy.
+            if (_revision is not null && _manager?.EmptyPolicy is { } prior && _published.Length == 0
+                && snapshot.Plugins.IsEmpty && snapshot.Pages.IsEmpty && _application.Runtime.Active.IsEmpty
+                && prior == ReadManagementPolicy()) return;
             var pages = snapshot.Pages.Where(page => _application.Runtime.Active.Contains(page.Owner))
                 .OrderBy(page => page.Page.Id.Value, StringComparer.Ordinal).ToArray();
             if (pages.Length > 32) throw new AbiHostException(AbiErrors.MESSAGE_TOO_LARGE);
@@ -117,7 +122,13 @@ public sealed partial class PluginPagePublisher : IAsyncDisposable
         await _serial.WaitAsync(stop.Token).ConfigureAwait(false);
         try
         {
-            if (_revision is null) { ReportVisible([]); return; }
+            // Management, workspace contributions and dialogs do not receive page
+            // visibility. Querying their Host state would force a frame every tick.
+            if (_revision is null || !Array.Exists(_published, static view => !view.IsWorkspace && view.DialogReference is null))
+            {
+                if (_visible.Count != 0) ReportVisible([]);
+                return;
+            }
             var visible = await _host.ReadVisibleAsync(_revision.Value, stop.Token).ConfigureAwait(false);
             if (visible.Any(index => index < 0 || index >= _documents.Length || _documents[index].Document.Operation != SidecarNxmlOperation.Page)
                 || visible.Distinct().Count() != visible.Count)
