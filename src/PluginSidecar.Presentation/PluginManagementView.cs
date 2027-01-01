@@ -38,6 +38,7 @@ internal sealed class PluginManagementView : IPluginHostView
     public SidecarNxmlDocument Document { get; }
     public IReadOnlyDictionary<string, string> Model { get; }
     internal string PublicationEpoch { get; }
+    internal PluginManagementPolicy? EmptyPolicy { get; }
     internal string WorkspaceTarget { get; }
     internal bool TryResolve(string token, out PluginManagementAction? action) => _actions.TryGetValue(token, out action);
 
@@ -45,6 +46,8 @@ internal sealed class PluginManagementView : IPluginHostView
         IReadOnlyList<PluginPreparedView> pages, PluginManagementPolicy policy, PluginManagementOptions options, string epoch)
     {
         PublicationEpoch = epoch;
+        if (snapshot.Plugins.IsEmpty && snapshot.Pages.IsEmpty && active.Count == 0 && pages.Count == 0)
+            EmptyPolicy = policy;
         var labels = options.Labels ?? new();
         string key = "PluginManager_" + epoch, slot = "PluginWorkspace_" + epoch;
         WorkspaceTarget = "#" + key + "/#" + slot;

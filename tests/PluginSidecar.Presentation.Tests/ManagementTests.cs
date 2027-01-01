@@ -39,7 +39,12 @@ internal static partial class PresentationTests
             Check(!Nodes(Compile(Manager()).Root.Root).Any(node => node.Content == "暂无已加载的插件"));
             await RejectedAsync(() => publisher.InvokeManagementAsync(oldImport).AsTask());
             await publisher.OpenManagerAsync(); Check(host.Visible == 0);
-            await publisher.ReportVisibilityAsync();
+            for (int idle = 0; idle < 3; idle++)
+            {
+                await publisher.SynchronizeAsync();
+                await publisher.ReportVisibilityAsync();
+            }
+            Check(host.VisibilityReads == 0);
             byte[] import = Form(Manager(), "加载开发包");
             await RejectedAsync(() => publisher.InvokeActionAsync(import).AsTask());
             var token = SidecarUiForms.Decode(import).Argument;
@@ -90,6 +95,7 @@ internal static partial class PresentationTests
             byte[] open = Form(Manager(), page.Title);
             await publisher.InvokeManagementAsync(open); Check(host.Visible == 1);
             await publisher.ReportVisibilityAsync();
+            Check(host.VisibilityReads == 1);
             if (retained)
             {
                 var watch = Abi100Catalog.Operations.Single(value => value.Group == "UI" && value.Name == "WatchViewLifecycle");
